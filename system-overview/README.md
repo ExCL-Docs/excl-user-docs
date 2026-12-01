@@ -104,10 +104,8 @@ These nodes can be access with ssh, and are available for general interactive us
 | oswald00    | 32 core 256 Gi  | NVIDIA P100, FPGA @                                       | Good for general use. Including Agentic AI and VS Code.        |
 | oswald02    | 32 core 256 Gi  | NVIDIA P100, FPGA @                                       | Good for general use. Including Agentic AI and VS Code.        |
 | oswald03    | 32 core 256 Gi  | NVIDIA P100, FPGA @                                       | Good for general use. Including Agentic AI and VS Code.        |
-| maxwell     | 256 Core 1 Ti   | NVIDIA A100 (4), AMD MI100 (4)                            | Will occasionally be single user for performance analysis      |
 | milan0      | 128 Core 1 Ti   | NVIDIA A100 (2)                                           | Slurm                                                          |
 | milan1      | 128 Core 1 Ti   | Groq AI Accelerator (2)                                   | Slurm                                                          |
-| milan2      | 128 Core 1 Ti   | NVIDIA V100 (8-1)                                         | Only 7 of the GPUs are working.                                |
 | milan3      | 128 Core 1 Ti   | Xlinx U280                                                | Slurm                                                          |
 | excl-us00   | 32 Core 192 Gi  | -                                                         | Not available pending disposition                              |
 | excl-us01   | 32 Core 192 Gi  | -                                                         | Not available pending disposition                              |
@@ -116,8 +114,6 @@ These nodes can be access with ssh, and are available for general interactive us
 | affirmed    | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
 | pharaoh     | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
 | justify     | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
-| hudson      | 192 Core 1.5 Ti | NVIDIA H100 (2)                                           | Will occasionally be single user for performance analysis      |
-| faraday     |                 | AMD Mi300a (4)                                            | Will occasionally be single user for performance analysis      |
 | docker      | 20 Core 96 Gi   | -                                                         | Configured for Docker general use with enhanced image storage  |
 | pcie        | 32 Core 196 Gi  | NVIDIA P100, FPGA @                                       | TL, No hyperthreading, passthrough hypervisor for accelerators |
 | lewis       | 20 Core 48 Gi   | NVIDIA T1000, U250                                        | TL                                                             |
@@ -135,6 +131,17 @@ Notes:
  - TL: Thinlinc enabled. Need to use `login` as a jump host for resources other than `login`. See [ThinLinc Quickstart](../quick-start-guides/thinlinc.md)
  - Slurm: Node is added to a slurm partition and will likely be used for running slurm jobs. Try to make sure your interactive use does not conflict with any active Slurm jobs.
      - Most of the general compute resources are Slurm-enabled, to allow queuing of larger-scale workloads. [Open a support request](https://www.excl.ornl.gov/support-request/) for specialized assistance. Only the systems that are heavily used for running Slurm jobs are marked “Slurm” above.
+
+### Slurm Exclusive Systems
+
+These nodes are reserved for use only via Slurm. See [Slurm Exclusive Systems | ExCL User Docs](https://docs.excl.ornl.gov/quick-start-guides/slurm#slurm-exclusive-systems) for details.
+
+| Host        | Base Resources  | Specialized Resources                                     | Notes                                                          |
+| ----------- | --------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
+| maxwell     | 256 Core 1 Ti   | NVIDIA A100 (4), AMD MI100 (4)                            |                                                                |
+| milan2      | 128 Core 1 Ti   | NVIDIA V100 (8-1)                                         | Only 7 of the GPUs are working.                                |
+| hudson      | 192 Core 1.5 Ti | NVIDIA H100 (2)                                           |                                                                |
+| faraday     |                 | AMD Mi300a (4)                                            |                                                                |
 
 ### Graphical session use via ThinLinc
 
