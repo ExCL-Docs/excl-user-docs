@@ -24,7 +24,7 @@ claude-hpc .
 ```
 
 > [!TIP]
-> Slurm commands (`squeue`, `sbatch`, etc.) and Lmod modules (`module load …`) work inside Claude Code out of the box. A branch switch is no longer needed. See [Slurm and environment modules](#slurm-and-environment-modules) below.
+> Lmod modules (`module load …`) work inside Claude Code out of the box. For Slurm commands (`squeue`, `sbatch`, etc.), launch with `claude-hpc-slurm .` instead. See [Slurm and environment modules](#slurm-and-environment-modules) below.
 
 ## Recommended ExCL setup
 
@@ -86,7 +86,7 @@ make install-claude
 
 This installs:
 
-* `claude-hpc` into `~/bin`
+* `claude-hpc`, `claude-hpc-shell`, `claude-hpc-slurm` and `claude-hpc-slurm-shell` into `~/bin` (one script; the name picks shell vs. Claude Code, and whether Slurm is available)
 * the Apptainer image into `~/.containers/images` (copied with `rsync -ah --progress`)
 * Claude Code into the persistent home via `make install-claude-cli` (skipped if already installed)
 
@@ -234,7 +234,7 @@ git status
 
 Reference datasets can be mounted read-only. When mounting from ExCL Shared project storage, always bind the specific subdirectory the agent needs rather than the entire project tree.
 
-`claude-hpc` forwards extra arguments to Claude Code, not to apptainer, so additional bind mounts must be specified via the `APPTAINER_BINDPATH` environment variable, which apptainer merges with its own `--bind` flags automatically.
+`claude-hpc` forwards extra arguments to Claude Code, not to apptainer, so additional bind mounts must be specified via the `APPTAINER_BINDPATH` environment variable, which apptainer merges with its own `--bind` flags automatically. (`APPTAINER_BIND` is the current name for the same thing; either works.) With `AGENT_SLURM_CONTAIN=1`, these binds also carry over to the agent's contained Slurm jobs.
 
 **Inline** — set the variable for a single run:
 
@@ -361,15 +361,41 @@ This matters because the container cannot see the `uv`-managed files stored unde
 
 ## Slurm and Environment Modules
 
-The container includes the cluster's Slurm client tools (`sbatch`, `srun`, `salloc`, `squeue`, `sinfo`, `scancel`, `scontrol`, `sacct`, PMI libs), `munge`, and Lmod. No extra setup is needed — `make run`/`make shell`/`claude-hpc`/`claude-hpc-shell` (and the `-codex` equivalents) already bind-mount:
+The container includes the cluster's Slurm client tools (`sbatch`, `srun`, `salloc`, `squeue`, `sinfo`, `scancel`, `scontrol`, `sacct`, PMI libs), `munge`, and Lmod. **Slurm access is opt-in:** launch with `claude-hpc-slurm` / `claude-hpc-slurm-shell` (or `codex-hpc-slurm` / `codex-hpc-slurm-shell`), add `SLURM=1` to a `make` target (`make run SLURM=1`, `make shell-codex SLURM=1`), or set `AGENT_SLURM=1` with any launcher name. Plain `claude-hpc`/`make run` leave Slurm out, because the munge socket lets the agent submit and cancel jobs as you, and because the Slurm binds fail on hosts without Slurm. The `-slurm` launchers stop with a clear message on such hosts. With Slurm enabled, the container bind-mounts:
 
 * `/etc/slurm` (read-only) — the cluster's `slurm.conf` and related config
 * `/var/run/munge` — the host's running `munged` socket, used for authentication
-* `/auto/software/swtree` (read-only) — the ORNL software tree, so Lmod's `MODULEPATH` resolves to real modulefiles
+* `/auto/software/swtree` (read-only) — the ORNL software tree, so Lmod's `MODULEPATH` resolves to real modulefiles. This one is bound by every launcher, with or without Slurm.
 
 The container never holds a copy of the munge key or runs its own `munged`; it authenticates through the host's already-running daemon. `module load …` works from Claude's own Bash tool calls, not just interactive shells, because the image sources Lmod's init script via `BASH_ENV` — non-interactive shells (which is what Claude's Bash tool uses) never source `/etc/profile.d`, where Lmod normally wires itself in.
 
-These binds are present for both tools — Codex CLI's launchers and `make *-codex` targets bind-mount the same three paths, so Slurm commands and `module load` work identically inside a Codex CLI container.
+Codex CLI's launchers and `make *-codex` targets handle these binds the same way, so Slurm commands and `module load` work identically inside a Codex CLI container.
+
+## Slurm guardrails (slurm-guard)
+
+With Slurm enabled, the launchers also put **slurm-guard** shims in front of the Slurm commands inside the container. The shims ([`slurm-guard/slurm-guard.py`](slurm-guard/slurm-guard.py)) are bound read-only over `/usr/local/bin/<cmd>`, and the real binaries stay in `/usr/bin`. They stop an agent from accidentally touching your other jobs or the cluster config:
+
+| Command | Allowed for the agent |
+|---|---|
+| `sbatch` | Yes. Every job is tagged `--comment=agent:<tool>:<session>`, its ID is recorded, and the call is logged |
+| `scancel` | Only explicit IDs of jobs the agent submitted; no `-u`/`-n`/`-p`-style filters |
+| `scontrol` | Read-only subcommands (`show`, `ping`, ...). `update JobId=`/`hold`/`release`/`requeue`/... only on the agent's own jobs. Node/partition changes, `token`, `reconfigure` etc. are refused |
+| `sacctmgr` | `show`/`list` only |
+| `srun`, `salloc`, `scrontab`, `strigger`, `sattach`, `sbcast` | Refused from the container (use `sbatch`; `srun` inside a job script works, and in contained jobs each step runs inside the container too) |
+| `squeue`, `sinfo`, `sacct`, ... | Not guarded |
+
+The job ledger and log are in the tool home under `~/.local/state/slurm-guard/` (`jobs`, `log.jsonl`). For Claude Code, the `-slurm` launchers also bind [`slurm-guard/claude-managed-settings.json`](slurm-guard/claude-managed-settings.json) read-only at `/etc/claude-code/managed-settings.json`. Claude then asks before `sbatch`, `scancel` and job-changing `scontrol`/`sacctmgr` calls, and calls to the real `/usr/bin/<cmd>` are denied. These prompts may not apply in `--dangerously-skip-permissions` mode.
+
+**Contained jobs (opt-in).** Launch with `AGENT_SLURM_CONTAIN=1` (e.g. `AGENT_SLURM_CONTAIN=1 claude-hpc-slurm .`, or `make run SLURM=1 AGENT_SLURM_CONTAIN=1`) and the shim runs each agent job inside the same container image on the compute node, via [`slurm-guard/agent-job-run`](slurm-guard/agent-job-run). The job sees only the project at `/work`, the tool home, the node's `/tmp` and the software tree, not your real home or other projects. Extra binds you launch with (`APPTAINER_BINDPATH` or `APPTAINER_BIND`, e.g. `APPTAINER_BINDPATH=/auto/projects/celeritas claude-hpc-slurm .`) carry over to contained jobs too: the launcher records the full bind specs in `AGENT_BINDS` and the job runner repeats them on the node, skipping any source the node lacks with a warning. A single job can add more with `AGENT_JOB_BINDS=src[:dst[:opts]],... sbatch ...`. Inside the job the same shims apply, and `srun` starts each step inside the container as well (Slurm would otherwise start steps on the bare node): `srun [opts] cmd` becomes `srun --chdir=<host dir> [opts] agent-job-run cmd`, so every task starts its own container, adding about a second at launch. MPI works this way (tested with OpenMPI 5 from the software tree, via both `srun --mpi=pmix` and `mpirun`). Steps keep the job's `PATH`, so tools added with `module load` in the batch script are found. `srun --multi-prog` is refused. GPUs are passed through with `--nv`/`--rocm`. Job scripts must live under the project directory. Other node-local software (`/opt/rocm`, site setup scripts, host MPI) isn't visible unless bound, so leave this off for that kind of work. Compute nodes need `apptainer`.
+
+Settings, read by the launchers and `make` on the host:
+
+- `AGENT_SLURM_GUARD=0` launches with Slurm but without slurm-guard
+- `AGENT_SLURM_CONTAIN=1` runs agent jobs inside the container image
+- `APPTAINER_BINDPATH` / `APPTAINER_BIND` (either name) add binds to the agent's container and, with `AGENT_SLURM_CONTAIN=1`, to its jobs
+- `AGENT_SLURM_GUARD_DIR=/path` uses a different slurm-guard directory (default: `slurm-guard/` next to the launcher, else `~/.containers/slurm-guard`, installed by `make install`)
+
+slurm-guard is a guardrail against mistakes, **not a security boundary**: anything running as you inside the container can still call `/usr/bin/sbatch` or talk to the controller through the munge socket. A real boundary needs something outside the container: a host-side broker in place of the munge socket, or a separate Unix user for agents with its own Slurm account/QOS limits.
 
 ## Notes
 
@@ -420,7 +446,7 @@ make install-codex
 
 This installs:
 
-* `codex-hpc` and `codex-hpc-shell` into `~/bin`
+* `codex-hpc`, `codex-hpc-shell`, `codex-hpc-slurm` and `codex-hpc-slurm-shell` into `~/bin`
 * the Apptainer image into `~/.containers/images` (copied with `rsync -ah --progress`)
 * Codex CLI into the persistent home via `make install-codex-cli` (skipped if already installed)
 
@@ -491,7 +517,7 @@ export OPENAI_API_KEY=sk-...
 codex-hpc .
 ```
 
-`OPENAI_API_KEY` is forwarded into the container automatically by `codex-hpc`, `codex-hpc-shell`, and all `make *-codex` targets whenever it's set in your shell.
+`OPENAI_API_KEY` is forwarded into the container automatically by every `codex-hpc*` launcher and all `make *-codex` targets whenever it's set in your shell.
 
 ### Recommended Workflow
 
