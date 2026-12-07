@@ -2,6 +2,8 @@
 description: Overview of ExCL Systems
 cover: ../.gitbook/assets/systems-image.jpg
 coverY: 0
+aliases:
+  - ExCL System Overview
 ---
 # System Overview
 
@@ -110,10 +112,6 @@ These nodes can be access with ssh, and are available for general interactive us
 | excl-us00   | 32 Core 192 Gi  | -                                                         | Not available pending disposition                              |
 | excl-us01   | 32 Core 192 Gi  | -                                                         | Not available pending disposition                              |
 | excl-us03   | 32 Core 192 Gi  | -                                                         | Not available pending disposition                              |
-| secretariat | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
-| affirmed    | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
-| pharaoh     | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
-| justify     | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
 | docker      | 20 Core 96 Gi   | -                                                         | Configured for Docker general use with enhanced image storage  |
 | pcie        | 32 Core 196 Gi  | NVIDIA P100, FPGA @                                       | TL, No hyperthreading, passthrough hypervisor for accelerators |
 | lewis       | 20 Core 48 Gi   | NVIDIA T1000, U250                                        | TL                                                             |
@@ -142,6 +140,10 @@ These nodes are reserved for use only via Slurm. See [Slurm Exclusive Systems | 
 | milan2      | 128 Core 1 Ti   | NVIDIA V100 (8-1)                                         | Only 7 of the GPUs are working.                                |
 | hudson      | 192 Core 1.5 Ti | NVIDIA H100 (2)                                           |                                                                |
 | faraday     |                 | AMD Mi300a (4)                                            |                                                                |
+| affirmed    | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
+| justify     | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
+| pharaoh     | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
+| secretariat | 256 Core 1 Ti   | -                                                         | Slurm                                                          |
 
 ### Graphical session use via ThinLinc
 
