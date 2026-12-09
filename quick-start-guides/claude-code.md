@@ -103,7 +103,7 @@ claude-hpc .
 
 The launcher automatically:
 
-* mounts the repository as `/work`
+* mounts the repository at its own path (the same as on the host) and starts there, so each project keeps its own memory and session history
 * uses a persistent isolated home located at
 
 ```text
@@ -386,7 +386,7 @@ With Slurm enabled, the launchers also put **slurm-guard** shims in front of the
 
 The job ledger and log are in the tool home under `~/.local/state/slurm-guard/` (`jobs`, `log.jsonl`). For Claude Code, the `-slurm` launchers also bind [`slurm-guard/claude-managed-settings.json`](slurm-guard/claude-managed-settings.json) read-only at `/etc/claude-code/managed-settings.json`. Claude then asks before `sbatch`, `scancel` and job-changing `scontrol`/`sacctmgr` calls, and calls to the real `/usr/bin/<cmd>` are denied. These prompts may not apply in `--dangerously-skip-permissions` mode.
 
-**Contained jobs (opt-in).** Launch with `AGENT_SLURM_CONTAIN=1` (e.g. `AGENT_SLURM_CONTAIN=1 claude-hpc-slurm .`, or `make run SLURM=1 AGENT_SLURM_CONTAIN=1`) and the shim runs each agent job inside the same container image on the compute node, via [`slurm-guard/agent-job-run`](slurm-guard/agent-job-run). The job sees only the project at `/work`, the tool home, the node's `/tmp` and the software tree, not your real home or other projects. Extra binds you launch with (`APPTAINER_BINDPATH` or `APPTAINER_BIND`, e.g. `APPTAINER_BINDPATH=/auto/projects/celeritas claude-hpc-slurm .`) carry over to contained jobs too: the launcher records the full bind specs in `AGENT_BINDS` and the job runner repeats them on the node, skipping any source the node lacks with a warning. A single job can add more with `AGENT_JOB_BINDS=src[:dst[:opts]],... sbatch ...`. Inside the job the same shims apply, and `srun` starts each step inside the container as well (Slurm would otherwise start steps on the bare node): `srun [opts] cmd` becomes `srun --chdir=<host dir> [opts] agent-job-run cmd`, so every task starts its own container, adding about a second at launch. MPI works this way (tested with OpenMPI 5 from the software tree, via both `srun --mpi=pmix` and `mpirun`). Steps keep the job's `PATH`, so tools added with `module load` in the batch script are found. `srun --multi-prog` is refused. GPUs are passed through with `--nv`/`--rocm`. Job scripts must live under the project directory. Other node-local software (`/opt/rocm`, site setup scripts, host MPI) isn't visible unless bound, so leave this off for that kind of work. Compute nodes need `apptainer`.
+**Contained jobs (opt-in).** Launch with `AGENT_SLURM_CONTAIN=1` (e.g. `AGENT_SLURM_CONTAIN=1 claude-hpc-slurm .`, or `make run SLURM=1 AGENT_SLURM_CONTAIN=1`) and the shim runs each agent job inside the same container image on the compute node, via [`slurm-guard/agent-job-run`](slurm-guard/agent-job-run). The job sees only the project (at the same path as in the agent's container), the tool home, the node's `/tmp` and the software tree, not your real home or other projects. Extra binds you launch with (`APPTAINER_BINDPATH` or `APPTAINER_BIND`, e.g. `APPTAINER_BINDPATH=/auto/projects/celeritas claude-hpc-slurm .`) carry over to contained jobs too: the launcher records the full bind specs in `AGENT_BINDS` and the job runner repeats them on the node, skipping any source the node lacks with a warning. A single job can add more with `AGENT_JOB_BINDS=src[:dst[:opts]],... sbatch ...`. Inside the job the same shims apply, and `srun` starts each step inside the container as well (Slurm would otherwise start steps on the bare node): `srun [opts] cmd` becomes `srun --chdir=<host dir> [opts] agent-job-run cmd`, so every task starts its own container, adding about a second at launch. MPI works this way (tested with OpenMPI 5 from the software tree, via both `srun --mpi=pmix` and `mpirun`). Steps keep the job's `PATH`, so tools added with `module load` in the batch script are found. `srun --multi-prog` is refused. GPUs are passed through with `--nv`/`--rocm`. Job scripts must live under the project directory. Other node-local software (`/opt/rocm`, site setup scripts, host MPI) isn't visible unless bound, so leave this off for that kind of work. Compute nodes need `apptainer`.
 
 Settings, read by the launchers and `make` on the host:
 
@@ -461,7 +461,7 @@ codex-hpc .
 
 The launcher automatically:
 
-* mounts the repository as `/work`
+* mounts the repository at its own path (the same as on the host) and starts there, so each project keeps its own memory and session history
 * uses a persistent isolated home located at
 
 ```text
